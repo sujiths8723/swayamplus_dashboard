@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SWAYAM Plus — Registration Dashboards</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: #f0f2f5; color: #1a1a1a; min-height: 100vh; }
+
+  .topbar { background: #0d2b3e; color: white; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .topbar h1 { font-size: 16px; font-weight: 500; color: white; }
+  .topbar-sub { font-size: 12px; color: #8aadce; margin-top: 2px; }
+  .topbar-right { display: flex; align-items: center; gap: 14px; }
+  .live-badge { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #9bb8c9; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #BA7517; flex-shrink: 0; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .refresh-main-btn { background: #c8a84b; color: #0d2b3e; border: none; padding: 9px 22px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 7px; transition: opacity 0.15s; }
+  .refresh-main-btn:hover { opacity: 0.88; }
+  .refresh-main-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .spin { display: inline-block; }
+  .spin.spinning { animation: spin 0.8s linear infinite; }
+  @keyframes spin { 100%{ transform: rotate(360deg); } }
+
+  .tabs-wrap { background: #0a2233; padding: 0 24px; overflow-x: auto; border-bottom: 1px solid #1a3a52; }
+  .tabs { display: flex; gap: 0; min-width: max-content; }
+  .tab { padding: 12px 18px; font-size: 13px; color: #6a9bbf; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; transition: color 0.15s; user-select: none; }
+  .tab:hover { color: #9bb8c9; }
+  .tab.active { color: #c8a84b; border-bottom-color: #c8a84b; font-weight: 500; }
+
+  .summary-bar { background: white; border-bottom: 1px solid #e8eaed; padding: 10px 28px; }
+  .summary-inner { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; font-size: 13px; color: #555; }
+  .sval { font-weight: 500; font-size: 15px; }
+  .sval.green { color: #3B6D11; } .sval.amber { color: #854F0B; } .sval.blue { color: #185FA5; }
+  .ssep { color: #ddd; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  .info-box  { background: #f0f7ff; border: 1px solid #b3d4f5; border-radius: 8px; padding: 10px 16px; margin-bottom: 16px; font-size: 12px; color: #185FA5; }
+  .error-box { background: #fff5f5; border: 1px solid #fcc; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 12px; color: #a32d2d; }
+
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .metric-card { background: white; border-radius: 10px; padding: 16px 18px; border: 1px solid #e8eaed; }
+  .metric-label { font-size: 11px; color: #888; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .metric-value { font-size: 30px; font-weight: 500; }
+  .metric-value.total   { color: #0d2b3e; }
+  .metric-value.paid    { color: #3B6D11; }
+  .metric-value.notpaid { color: #854F0B; }
+  .metric-value.rate    { color: #185FA5; }
+
+  .row { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .card { background: white; border-radius: 10px; border: 1px solid #e8eaed; padding: 18px; }
+  .card-title { font-size: 13px; color: #555; margin-bottom: 14px; font-weight: 500; }
+
+  .bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .bar-label { font-size: 13px; color: #444; width: 80px; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 26px; background: #f0f2f5; border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; padding-left: 10px; font-size: 12px; font-weight: 500; color: white; transition: width 0.8s ease; min-width: 36px; }
+  .bar-count { font-size: 14px; font-weight: 500; color: #333; width: 36px; text-align: right; }
+
+  .state-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; max-height: 220px; overflow-y: auto; }
+  .state-item { display: flex; justify-content: space-between; align-items: center; padding: 5px 9px; background: #f8f9fa; border-radius: 6px; font-size: 12px; }
+
+  .bottom-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .footer-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; font-size: 12px; color: #888; border-top: 1px solid #e8eaed; flex-wrap: wrap; gap: 8px; }
+
+  .all-table-wrap { overflow-x: auto; }
+  .all-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .all-table th { text-align: left; padding: 10px 14px; background: #0d2b3e; color: #c8a84b; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .all-table td { padding: 10px 14px; border-bottom: 1px solid #f0f0f0; }
+  .all-table tr:hover td { background: #f8f9fa; }
+  .course-link { color: #185FA5; font-weight: 500; cursor: pointer; }
+  .course-link:hover { text-decoration: underline; }
+  .badge-paid    { background: #eaf3de; color: #3B6D11; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+  .badge-notpaid { background: #fff3e0; color: #854F0B; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+  .badge-rate    { background: #e8f0fe; color: #185FA5; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+
+  /* Date-wise table */
+  .date-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .date-table th { text-align: left; padding: 10px 14px; background: #0d2b3e; color: #c8a84b; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; position: sticky; top: 0; }
+  .date-table td { padding: 9px 14px; border-bottom: 1px solid #f0f0f0; }
+  .date-table tr:hover td { background: #f8f9fa; }
+  .date-table .date-col { font-weight: 500; color: #0d2b3e; white-space: nowrap; }
+  .date-table .total-col { font-weight: 600; color: #0d2b3e; }
+  .date-table .highlight { background: #f0f7ff; }
+  .date-wrap { max-height: 420px; overflow-y: auto; border-radius: 8px; border: 1px solid #e8eaed; }
+
+  /* Course filter pills */
+  .filter-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .pill { padding: 5px 14px; border-radius: 20px; font-size: 12px; cursor: pointer; border: 1px solid #d0d9f0; background: white; color: #555; transition: all 0.15s; }
+  .pill:hover { border-color: #185FA5; color: #185FA5; }
+  .pill.active { background: #0d2b3e; color: #c8a84b; border-color: #0d2b3e; }
+
+  .loading-overlay { text-align: center; padding: 60px; color: #888; font-size: 14px; }
+  .loading-spinner { font-size: 32px; animation: spin 0.8s linear infinite; display: inline-block; margin-bottom: 12px; }
+
+  @media(max-width:700px) {
+    .row, .bottom-row { grid-template-columns: 1fr; }
+    .state-grid { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>SWAYAM Plus — Registration Dashboards</h1>
+    <div class="topbar-sub">IITM Pravartak Technologies Foundation &nbsp;·&nbsp; Live data via Google Apps Script</div>
+  </div>
+  <div class="topbar-right">
+    <div class="live-badge">
+      <div class="live-dot" id="live-dot"></div>
+      <span id="live-status">Loading...</span>
+    </div>
+    <button class="refresh-main-btn" id="refresh-main-btn" onclick="fetchData()">
+      <span class="spin" id="refresh-icon">↻</span> Refresh Data
+    </button>
+  </div>
+</div>
+
+<div class="tabs-wrap"><div class="tabs" id="tabs"></div></div>
+
+<div class="summary-bar" id="summary-bar" style="display:none;">
+  <div class="summary-inner">
+    <span>All courses</span> <span class="sval" id="s-total">—</span> <span>registrations</span>
+    <span class="ssep">|</span>
+    <span>Paid</span> <span class="sval green" id="s-paid">—</span>
+    <span class="ssep">|</span>
+    <span>Not paid</span> <span class="sval amber" id="s-notpaid">—</span>
+    <span class="ssep">|</span>
+    <span>Rate</span> <span class="sval blue" id="s-rate">—</span>
+    <span class="ssep">|</span>
+    <span style="font-size:11px;color:#aaa;">Updated: <span id="s-updated">—</span></span>
+  </div>
+</div>
+
+<div class="container">
+  <div id="info-box"  class="info-box"  style="display:none;"></div>
+  <div id="error-box" class="error-box" style="display:none;"></div>
+
+  <!-- Loading -->
+  <div id="loading-view" class="loading-overlay">
+    <div class="loading-spinner">↻</div><br>
+    Fetching live data from all 9 courses...<br>
+    <small style="color:#aaa;margin-top:8px;display:block;">This may take 10–20 seconds</small>
+  </div>
+
+  <!-- Per-course view -->
+  <div id="course-view" style="display:none;">
+    <div class="metrics">
+      <div class="metric-card"><div class="metric-label">Total registrations</div><div class="metric-value total" id="m-total">—</div></div>
+      <div class="metric-card"><div class="metric-label">Paid</div><div class="metric-value paid" id="m-paid">—</div></div>
+      <div class="metric-card"><div class="metric-label">Not paid</div><div class="metric-value notpaid" id="m-notpaid">—</div></div>
+      <div class="metric-card"><div class="metric-label">Payment rate</div><div class="metric-value rate" id="m-rate">—</div></div>
+    </div>
+    <div class="row">
+      <div class="card">
+        <div class="card-title">Payment breakdown</div>
+        <div id="bar-chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Paid vs not paid</div>
+        <div style="position:relative;height:190px;"><canvas id="pie-chart"></canvas></div>
+        <div style="display:flex;justify-content:center;gap:14px;margin-top:10px;font-size:12px;color:#666;">
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#639922;display:inline-block;"></span>Paid</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#BA7517;display:inline-block;"></span>Not paid</span>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-row">
+      <div class="card">
+        <div class="card-title">Daily registrations</div>
+        <div style="position:relative;height:190px;"><canvas id="line-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Top states</div>
+        <div class="state-grid" id="state-grid"></div>
+      </div>
+    </div>
+    <div class="footer-bar">
+      <span id="last-updated">—</span>
+      <span style="color:#aaa;font-size:11px;">Click "Refresh Data" for latest numbers</span>
+    </div>
+  </div>
+
+  <!-- All courses view -->
+  <div id="all-view" style="display:none;">
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">All courses — registration overview</div>
+      <div class="all-table-wrap">
+        <table class="all-table">
+          <thead><tr><th>Course</th><th>Total</th><th>Paid</th><th>Not paid</th><th>Rate</th><th>Rate bar</th></tr></thead>
+          <tbody id="all-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Registrations comparison across courses</div>
+      <div style="position:relative;height:280px;"><canvas id="compare-chart"></canvas></div>
+    </div>
+    <div class="footer-bar"><span id="all-updated">—</span></div>
+  </div>
+
+  <!-- ── DATE-WISE view ──────────────────────────────────── -->
+  <div id="date-view" style="display:none;">
+
+    <!-- Course filter pills -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title" style="margin-bottom:10px;">Filter by course</div>
+      <div class="filter-pills" id="date-pills"></div>
+    </div>
+
+    <!-- Trend chart -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">Daily registration trend</div>
+      <div style="position:relative;height:260px;"><canvas id="date-line-chart"></canvas></div>
+    </div>
+
+    <!-- Two cards: table + bar chart -->
+    <div class="row" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title">Date-wise registration count</div>
+        <div class="date-wrap">
+          <table class="date-table">
+            <thead><tr><th>Date</th><th>Registrations</th><th>Cumulative</th><th>Bar</th></tr></thead>
+            <tbody id="date-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Top registration days</div>
+        <div style="position:relative;height:300px;"><canvas id="date-bar-chart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="footer-bar"><span id="date-updated">—</span></div>
+  </div>
+
+</div>
+
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwAAFGwyHhJzeYk8f49mywyDbd7vAvmf2hksPYPWyXuEj3g4MI6uByr4eplaAjAqZJT/exec';
+
+const COURSE_NAMES = [
+  'AI for Cricket Analytics','AI for Physics','AI for Chemistry',
+  'AI for Accounting','AI/ML using Python','AI for Educators',
+  'AI for Administrators','Prompt Engineering','AI for Aspiring Engineers'
+];
+
+let allData = null, activeCourse = 0, activeDateCourse = 'all';
+let pieChart = null, lineChart = null, compareChart = null;
+let dateLineChart = null, dateBarChart = null;
+
+// ── Fetch ────────────────────────────────────────────────────
+async function fetchData() {
+  const btn  = document.getElementById('refresh-main-btn');
+  const icon = document.getElementById('refresh-icon');
+  btn.disabled = true;
+  icon.classList.add('spinning');
+  document.getElementById('live-status').textContent = 'Fetching...';
+  document.getElementById('live-dot').style.background = '#BA7517';
+  document.getElementById('info-box').style.display  = 'none';
+  document.getElementById('error-box').style.display = 'none';
+
+  if (!allData) {
+    document.getElementById('loading-view').style.display = 'block';
+    document.getElementById('course-view').style.display  = 'none';
+    document.getElementById('all-view').style.display     = 'none';
+    document.getElementById('date-view').style.display    = 'none';
+  }
+
+  try {
+    const res  = await fetch(APPS_SCRIPT_URL, { cache: 'no-cache' });
+    const data = await res.json();
+    allData    = data;
+
+    document.getElementById('live-status').textContent = 'Live';
+    document.getElementById('live-dot').style.background = '#639922';
+    document.getElementById('s-updated').textContent = data.last_updated || '—';
+    document.getElementById('summary-bar').style.display = 'block';
+    document.getElementById('loading-view').style.display = 'none';
+    document.getElementById('info-box').style.display = 'block';
+    document.getElementById('info-box').innerHTML =
+      `✅ Data refreshed at <strong>${data.last_updated}</strong> — showing live registrations from all 9 courses.`;
+
+    let t=0,p=0,n=0;
+    Object.values(data.courses).forEach(c=>{t+=c.total||0;p+=c.paid||0;n+=c.not_paid||0;});
+    document.getElementById('s-total').textContent   = t;
+    document.getElementById('s-paid').textContent    = p;
+    document.getElementById('s-notpaid').textContent = n;
+    document.getElementById('s-rate').textContent    = t>0?Math.round(p/t*100)+'%':'—';
+
+    if (activeCourse === 'all')  renderAllCourses();
+    else if (activeCourse === 'date') renderDatewise();
+    else renderCourse(activeCourse);
+
+  } catch(e) {
+    document.getElementById('live-status').textContent = 'Error';
+    document.getElementById('live-dot').style.background = '#a32d2d';
+    document.getElementById('loading-view').style.display = 'none';
+    document.getElementById('error-box').style.display = 'block';
+    document.getElementById('error-box').innerHTML =
+      `<strong>Failed to fetch data.</strong> Check your internet. Error: ${e.message}`;
+    if (allData) {
+      if (activeCourse==='all') renderAllCourses();
+      else if (activeCourse==='date') renderDatewise();
+      else renderCourse(activeCourse);
+    }
+  } finally {
+    btn.disabled = false;
+    icon.classList.remove('spinning');
+  }
+}
+
+// ── Render single course ─────────────────────────────────────
+function renderCourse(idx) {
+  document.getElementById('all-view').style.display    = 'none';
+  document.getElementById('date-view').style.display   = 'none';
+  document.getElementById('course-view').style.display = 'block';
+  if (!allData) return;
+
+  const d = allData.courses[COURSE_NAMES[idx]];
+  if (!d || d.total===0) {
+    ['m-total','m-paid','m-notpaid','m-rate'].forEach(id=>document.getElementById(id).textContent='—');
+    document.getElementById('bar-chart').innerHTML='<div style="color:#aaa;font-size:13px;padding:10px 0;">No data available</div>';
+    document.getElementById('state-grid').innerHTML='<div style="color:#aaa;font-size:13px;grid-column:1/-1;">No data</div>';
+    return;
+  }
+
+  const total=d.total, paid=d.paid, notPaid=d.not_paid;
+  const rate=total>0?Math.round(paid/total*100):0;
+  const pp=rate, np=total>0?Math.round(notPaid/total*100):0;
+
+  document.getElementById('m-total').textContent   = total;
+  document.getElementById('m-paid').textContent    = paid;
+  document.getElementById('m-notpaid').textContent = notPaid;
+  document.getElementById('m-rate').textContent    = rate+'%';
+  document.getElementById('last-updated').textContent = 'Last updated: '+(allData.last_updated||'—');
+
+  document.getElementById('bar-chart').innerHTML=`
+    <div class="bar-row"><div class="bar-label">Paid</div><div class="bar-track"><div class="bar-fill" style="width:${pp}%;background:#639922;">${pp}%</div></div><div class="bar-count">${paid}</div></div>
+    <div class="bar-row"><div class="bar-label">Not paid</div><div class="bar-track"><div class="bar-fill" style="width:${np}%;background:#BA7517;">${np}%</div></div><div class="bar-count">${notPaid}</div></div>`;
+
+  if (pieChart) pieChart.destroy();
+  pieChart = new Chart(document.getElementById('pie-chart'),{
+    type:'doughnut',
+    data:{labels:['Paid','Not paid'],datasets:[{data:[paid,notPaid],backgroundColor:['#639922','#BA7517'],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
+  });
+
+  const dc=d.date_count||{}, dates=Object.keys(dc).sort();
+  if (lineChart) lineChart.destroy();
+  lineChart = new Chart(document.getElementById('line-chart'),{
+    type:'line',
+    data:{labels:dates,datasets:[{data:dates.map(x=>dc[x]),borderColor:'#185FA5',backgroundColor:'rgba(24,95,165,0.1)',fill:true,tension:0.3,pointRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10},maxRotation:45}},y:{beginAtZero:true}}}
+  });
+
+  const sc=d.state_count||{};
+  document.getElementById('state-grid').innerHTML=Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([s,c])=>
+    `<div class="state-item"><span style="color:#444;">${s}</span><span style="font-weight:500;color:#185FA5;">${c}</span></div>`
+  ).join('')||'<div style="color:#aaa;font-size:12px;grid-column:1/-1;">No state data</div>';
+}
+
+// ── Render all courses ───────────────────────────────────────
+function renderAllCourses() {
+  document.getElementById('course-view').style.display = 'none';
+  document.getElementById('date-view').style.display   = 'none';
+  document.getElementById('all-view').style.display    = 'block';
+  if (!allData) return;
+
+  const rows=[],cl=[],cp=[],cn=[];
+  COURSE_NAMES.forEach((name,i)=>{
+    const d=allData.courses[name];
+    if (d&&d.total>0){
+      const r=Math.round(d.paid/d.total*100);
+      cl.push(name.replace('AI for ','').replace('AI/ML using ',''));
+      cp.push(d.paid); cn.push(d.not_paid);
+      rows.push(`<tr>
+        <td><span class="course-link" onclick="switchTab(${i})">${name}</span></td>
+        <td>${d.total}</td><td><span class="badge-paid">${d.paid}</span></td>
+        <td><span class="badge-notpaid">${d.not_paid}</span></td>
+        <td><span class="badge-rate">${r}%</span></td>
+        <td><div style="width:80px;height:8px;background:#f0f2f5;border-radius:4px;overflow:hidden;"><div style="width:${r}%;height:100%;background:#639922;border-radius:4px;"></div></div></td>
+      </tr>`);
+    } else {
+      rows.push(`<tr><td><span class="course-link" onclick="switchTab(${i})">${name}</span></td><td colspan="5" style="color:#aaa;font-size:12px;">No data</td></tr>`);
+    }
+  });
+
+  document.getElementById('all-tbody').innerHTML=rows.join('');
+  document.getElementById('all-updated').textContent='Last updated: '+(allData.last_updated||'—');
+
+  if (compareChart) compareChart.destroy();
+  compareChart = new Chart(document.getElementById('compare-chart'),{
+    type:'bar',
+    data:{labels:cl,datasets:[{label:'Paid',data:cp,backgroundColor:'#639922'},{label:'Not paid',data:cn,backgroundColor:'#BA7517'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},
+      scales:{x:{stacked:true,ticks:{font:{size:10},maxRotation:30,autoSkip:false}},y:{stacked:true,beginAtZero:true}}}
+  });
+}
+
+// ── Render date-wise ─────────────────────────────────────────
+function renderDatewise() {
+  document.getElementById('course-view').style.display = 'none';
+  document.getElementById('all-view').style.display    = 'none';
+  document.getElementById('date-view').style.display   = 'block';
+  if (!allData) return;
+
+  // Build combined date counts
+  const combined = {};  // date → count
+
+  if (activeDateCourse === 'all') {
+    // Merge all courses
+    COURSE_NAMES.forEach(name => {
+      const dc = (allData.courses[name]||{}).date_count || {};
+      Object.entries(dc).forEach(([date, cnt]) => {
+        combined[date] = (combined[date]||0) + cnt;
+      });
+    });
+  } else {
+    const dc = (allData.courses[activeDateCourse]||{}).date_count || {};
+    Object.assign(combined, dc);
+  }
+
+  const dates   = Object.keys(combined).sort();
+  const counts  = dates.map(d => combined[d]);
+  const maxCount = Math.max(...counts, 1);
+
+  // Cumulative
+  let cumulative = 0;
+  const cumulativeCounts = counts.map(c => { cumulative += c; return cumulative; });
+
+  // Table rows
+  let tableRows = '';
+  let cumSum = 0;
+  dates.forEach((date, i) => {
+    const cnt = counts[i];
+    cumSum += cnt;
+    const barPct = Math.round((cnt/maxCount)*100);
+    const isTop  = cnt === maxCount;
+    tableRows += `<tr class="${isTop?'highlight':''}">
+      <td class="date-col">${date}</td>
+      <td style="font-weight:${isTop?'700':'400'};color:${isTop?'#185FA5':'inherit'};">${cnt}</td>
+      <td style="color:#888;">${cumSum}</td>
+      <td><div style="width:${Math.max(barPct,2)}%;height:8px;background:${isTop?'#185FA5':'#639922'};border-radius:4px;min-width:4px;"></div></td>
+    </tr>`;
+  });
+  document.getElementById('date-tbody').innerHTML = tableRows || '<tr><td colspan="4" style="color:#aaa;padding:20px;text-align:center;">No data</td></tr>';
+
+  // Trend line chart
+  if (dateLineChart) dateLineChart.destroy();
+  dateLineChart = new Chart(document.getElementById('date-line-chart'), {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: [
+        { label: 'Daily registrations', data: counts, borderColor: '#185FA5', backgroundColor: 'rgba(24,95,165,0.08)', fill: true, tension: 0.3, pointRadius: 4, pointHoverRadius: 6 },
+        { label: 'Cumulative', data: cumulativeCounts, borderColor: '#c8a84b', backgroundColor: 'transparent', fill: false, tension: 0.3, pointRadius: 2, borderDash: [5,3], yAxisID: 'y2' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        x: { ticks: { font: { size: 10 }, maxRotation: 45, autoSkip: true } },
+        y:  { beginAtZero: true, title: { display: true, text: 'Daily', font: { size: 10 } } },
+        y2: { beginAtZero: true, position: 'right', title: { display: true, text: 'Cumulative', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+
+  // Top 10 days bar chart
+  const top10 = [...dates.map((d,i)=>({date:d,cnt:counts[i]}))].sort((a,b)=>b.cnt-a.cnt).slice(0,10);
+  if (dateBarChart) dateBarChart.destroy();
+  dateBarChart = new Chart(document.getElementById('date-bar-chart'), {
+    type: 'bar',
+    data: {
+      labels: top10.map(x=>x.date),
+      datasets: [{ label: 'Registrations', data: top10.map(x=>x.cnt), backgroundColor: top10.map((_,i)=>i===0?'#185FA5':'#639922') }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { ticks: { font: { size: 10 }, maxRotation: 45 } }, y: { beginAtZero: true } }
+    }
+  });
+
+  document.getElementById('date-updated').textContent = 'Last updated: '+(allData.last_updated||'—');
+}
+
+// ── Build date filter pills ──────────────────────────────────
+function buildDatePills() {
+  const pillsEl = document.getElementById('date-pills');
+  const allPill = `<div class="pill active" id="pill-all" onclick="setDateCourse('all')">All courses</div>`;
+  const coursePills = COURSE_NAMES.map((name,i) =>
+    `<div class="pill" id="pill-${i}" onclick="setDateCourse('${name}')">${name}</div>`
+  ).join('');
+  pillsEl.innerHTML = allPill + coursePills;
+}
+
+function setDateCourse(name) {
+  activeDateCourse = name;
+  // Update pill styles
+  document.getElementById('pill-all').classList.toggle('active', name==='all');
+  COURSE_NAMES.forEach((n,i) => {
+    const p = document.getElementById('pill-'+i);
+    if (p) p.classList.toggle('active', n===name);
+  });
+  renderDatewise();
+}
+
+// ── Tabs ─────────────────────────────────────────────────────
+const tabsEl = document.getElementById('tabs');
+COURSE_NAMES.forEach((name, i) => {
+  const t = document.createElement('div');
+  t.className = 'tab'+(i===0?' active':'');
+  t.textContent = name;
+  t.onclick = () => switchTab(i);
+  tabsEl.appendChild(t);
+});
+
+// All Courses tab
+const allTab = document.createElement('div');
+allTab.className = 'tab';
+allTab.textContent = 'All Courses';
+allTab.onclick = () => switchTab('all');
+tabsEl.appendChild(allTab);
+
+// Date-wise tab
+const dateTab = document.createElement('div');
+dateTab.className = 'tab';
+dateTab.textContent = '📅 Date-wise';
+dateTab.onclick = () => switchTab('date');
+tabsEl.appendChild(dateTab);
+
+function switchTab(idx) {
+  activeCourse = idx;
+  const totalTabs = COURSE_NAMES.length + 2; // +2 for All Courses + Date-wise
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    let isActive = false;
+    if      (idx === 'all')  isActive = (i === COURSE_NAMES.length);
+    else if (idx === 'date') isActive = (i === COURSE_NAMES.length + 1);
+    else                     isActive = (i === idx);
+    t.classList.toggle('active', isActive);
+  });
+  document.getElementById('info-box').style.display  = 'none';
+  document.getElementById('error-box').style.display = 'none';
+
+  if      (idx === 'all')  renderAllCourses();
+  else if (idx === 'date') { buildDatePills(); renderDatewise(); }
+  else                      renderCourse(idx);
+}
+
+// Auto-load on open
+fetchData();
+</script>
+</body>
+</html>
